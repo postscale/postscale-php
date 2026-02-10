@@ -1,0 +1,41 @@
+{
+    "name": "postscale/postscale-php",
+    "description": "Official Postscale PHP SDK for email sending, domain management, and more.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "postscale",
+        "email",
+        "smtp",
+        "transactional-email",
+        "email-api",
+        "sdk"
+    ],
+    "authors": [
+        {
+            "name": "Postscale",
+            "homepage": "https://postscale.io"
+        }
+    ],
+    "homepage": "https://github.com/postscale/postscale-php",
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Postscale\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Postscale\\Tests\\": "tests/"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true
+    }
+}

@@ -4,64 +4,31 @@ declare(strict_types=1);
 
 namespace Postscale\Resources;
 
-use Postscale\HttpClient;
-use Postscale\Response;
+use Postscale\Result;
 
 /**
  * Resource for managing inbound emails.
- *
- * Usage:
- *
- *     $messages = $client->inbound->list(['domain_id' => 'dom_123']);
- *     $message  = $client->inbound->get('msg_456');
  */
-class Inbound
+class Inbound extends Resource
 {
-    private HttpClient $http;
-
-    public function __construct(HttpClient $http)
+    /**
+     * @param array<string, mixed> $params
+     */
+    public function list(array $params = []): Result
     {
-        $this->http = $http;
+        return $this->http->get('/v1/inbound-emails', $params);
     }
 
-    /**
-     * List inbound emails with optional filtering.
-     *
-     * @param array<string, mixed> $params {
-     *     @type int    $limit     Number of results.
-     *     @type int    $offset    Offset for pagination.
-     *     @type string $domain_id Filter by domain ID.
-     *     @type string $status    Filter by status.
-     * }
-     *
-     * @return Response Paginated list of inbound emails.
-     */
-    public function list(array $params = []): Response
+    public function get(string $id): Result
     {
-        return $this->http->get('v1/inbound', $params);
+        return $this->http->get('/v1/inbound-emails/' . $this->encode($id));
     }
 
-    /**
-     * Get a specific inbound email by ID.
-     *
-     * @param string $id The inbound email ID.
-     *
-     * @return Response Inbound email details.
-     */
-    public function get(string $id): Response
+    public function downloadAttachment(string $emailId, string $attachmentId): Result
     {
-        return $this->http->get("v1/inbound/{$id}");
-    }
-
-    /**
-     * Delete an inbound email.
-     *
-     * @param string $id The inbound email ID.
-     *
-     * @return Response Deletion confirmation.
-     */
-    public function delete(string $id): Response
-    {
-        return $this->http->delete("v1/inbound/{$id}");
+        return $this->http->get(
+            '/v1/inbound-emails/' . $this->encode($emailId) . '/attachments/' . $this->encode($attachmentId) . '/download',
+            parseAs: 'bytes',
+        );
     }
 }

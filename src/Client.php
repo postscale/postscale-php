@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Postscale;
 
-use Postscale\Exceptions\PostscaleException;
+use Postscale\Exceptions\ConfigurationException;
 use Postscale\Resources\Aliases;
-use Postscale\Resources\ApiKeys;
 use Postscale\Resources\Dkim;
 use Postscale\Resources\Domains;
 use Postscale\Resources\Emails;
@@ -14,35 +13,36 @@ use Postscale\Resources\Inbound;
 use Postscale\Resources\Stats;
 use Postscale\Resources\Suppressions;
 use Postscale\Resources\Templates;
+use Postscale\Resources\Trust;
+use Postscale\Resources\Usage;
 use Postscale\Resources\Warming;
 use Postscale\Resources\Webhooks;
+use Psr\Http\Client\ClientInterface;
 
 /**
  * Postscale API client.
  *
- * Provides access to all Postscale API resources through service properties.
+ * Provides access to public Postscale API resources through service properties.
  *
  * Usage:
  *
- *     $client = new \Postscale\Client('ps_live_your_api_key');
+ *     $client = new \Postscale\Client();
  *
  *     $result = $client->emails->send([
  *         'from'    => 'hello@yourapp.com',
  *         'to'      => 'user@example.com',
  *         'subject' => 'Welcome!',
- *         'html'    => '<h1>Hello World</h1>',
+ *         'html_body' => '<h1>Hello World</h1>',
  *     ]);
  *
- *     echo "Email sent: " . $result->message_id;
+ *     echo "Email sent: " . $result->data['message_id'];
  */
 class Client
 {
-    private const SDK_VERSION = '1.0.0';
-
-    private const DEFAULT_BASE_URL = 'https://api.postscale.io';
-    private const DEFAULT_TIMEOUT = 30;
-    private const DEFAULT_RETRIES = 3;
-    private const DEFAULT_DEBUG = false;
+    public const SDK_VERSION = '1.0.0';
+    public const DEFAULT_BASE_URL = 'https://api.postscale.io';
+    public const DEFAULT_TIMEOUT = 30.0;
+    public const DEFAULT_MAX_RETRIES = 3;
 
     private HttpClient $http;
 
@@ -97,41 +97,72 @@ class Client
     public readonly Templates $templates;
 
     /**
-     * API Keys resource for managing API keys.
+     * Usage resource for retrieving metered usage summaries.
      */
-    public readonly ApiKeys $apiKeys;
+    public readonly Usage $usage;
+
+    /**
+     * Trust resource for managing public trust review requests.
+     */
+    public readonly Trust $trust;
 
     /**
      * Create a new Postscale client.
      *
-     * @param string               $apiKey  Your Postscale API key (starts with ps_live_ or ps_test_).
+     * @param string|null          $apiKey  Your Postscale API key. Falls back to POSTSCALE_API_KEY.
      * @param array<string, mixed> $options Configuration options:
-     *                                      - baseUrl (string): API base URL. Default: https://api.postscale.io
-     *                                      - timeout (int): Request timeout in seconds. Default: 30
-     *                                      - retries (int): Max retry attempts. Default: 3
-     *                                      - debug (bool): Enable debug output. Default: false
+     *                                      - base_url/baseUrl (string): API base URL.
+     *                                      - timeout (float): Request timeout in seconds.
+     *                                      - max_retries/maxRetries/retries (int): Max idempotent retry attempts.
+     *                                      - headers (array<string, string>): Default headers.
+     *                                      - transport (ClientInterface): Custom PSR-18 HTTP client.
+     *                                      - sleeper (callable): Test hook for retry sleeps.
      *
-     * @throws PostscaleException If the API key is empty.
+     * @throws ConfigurationException If no API key is available.
      */
-    public function __construct(string $apiKey, array $options = [])
+    public function __construct(?string $apiKey = null, array $options = [])
     {
-        if (trim($apiKey) === '') {
-            throw new PostscaleException(
-                'An API key is required. Get your key at https://app.postscale.io/settings/api-keys',
+        $resolvedApiKey = $apiKey ?: getenv('POSTSCALE_API_KEY') ?: '';
+        if (trim($resolvedApiKey) === '') {
+            throw new ConfigurationException(
+                'A Postscale API key is required. Pass it to new Client($apiKey) or set POSTSCALE_API_KEY.',
+                'missing_api_key',
             );
         }
 
-        $baseUrl = $options['baseUrl'] ?? self::DEFAULT_BASE_URL;
-        $timeout = $options['timeout'] ?? self::DEFAULT_TIMEOUT;
-        $retries = $options['retries'] ?? self::DEFAULT_RETRIES;
-        $debug = $options['debug'] ?? self::DEFAULT_DEBUG;
+        $baseUrl = $options['base_url'] ?? $options['baseUrl'] ?? null;
+        if ($baseUrl !== null && !is_string($baseUrl)) {
+            throw new ConfigurationException('Client option "base_url" must be a string.', 'invalid_base_url');
+        }
+
+        if ($baseUrl === null || $baseUrl === '') {
+            $envBaseUrl = getenv('POSTSCALE_BASE_URL');
+            $baseUrl = is_string($envBaseUrl) && $envBaseUrl !== ''
+                ? $envBaseUrl
+                : self::DEFAULT_BASE_URL;
+        }
+        $timeout = (float) ($options['timeout'] ?? self::DEFAULT_TIMEOUT);
+        $maxRetries = (int) ($options['max_retries'] ?? $options['maxRetries'] ?? $options['retries'] ?? self::DEFAULT_MAX_RETRIES);
+        $headers = $options['headers'] ?? [];
+        $transport = $options['transport'] ?? null;
+        $sleeper = $options['sleeper'] ?? null;
+
+        if (!is_array($headers)) {
+            throw new ConfigurationException('Client option "headers" must be an array.', 'invalid_headers');
+        }
+
+        if ($transport !== null && !$transport instanceof ClientInterface) {
+            throw new ConfigurationException('Client option "transport" must implement Psr\Http\Client\ClientInterface.', 'invalid_transport');
+        }
 
         $this->http = new HttpClient(
-            apiKey: $apiKey,
-            baseUrl: $baseUrl,
+            apiKey: $resolvedApiKey,
+            baseUrl: (string) $baseUrl,
             timeout: $timeout,
-            retries: $retries,
-            debug: $debug,
+            maxRetries: max(0, $maxRetries),
+            headers: $headers,
+            transport: $transport,
+            sleeper: $sleeper,
         );
 
         $this->emails = new Emails($this->http);
@@ -144,7 +175,8 @@ class Client
         $this->suppressions = new Suppressions($this->http);
         $this->webhooks = new Webhooks($this->http);
         $this->templates = new Templates($this->http);
-        $this->apiKeys = new ApiKeys($this->http);
+        $this->usage = new Usage($this->http);
+        $this->trust = new Trust($this->http);
     }
 
     /**

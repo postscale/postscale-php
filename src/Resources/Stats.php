@@ -4,85 +4,52 @@ declare(strict_types=1);
 
 namespace Postscale\Resources;
 
-use Postscale\HttpClient;
-use Postscale\Response;
+use Postscale\Result;
 
 /**
  * Resource for retrieving domain email statistics.
- *
- * All stats endpoints are scoped to a specific domain.
- *
- * Usage:
- *
- *     $overview = $client->stats->get('dom_123', ['days' => 30]);
- *     $daily    = $client->stats->daily('dom_123', ['days' => 7]);
  */
-class Stats
+class Stats extends Resource
 {
-    private HttpClient $http;
-
-    public function __construct(HttpClient $http)
+    /**
+     * @param array<string, mixed> $params
+     */
+    public function aggregate(string $domainId, array $params = []): Result
     {
-        $this->http = $http;
+        return $this->http->get('/v1/domains/' . $this->encode($domainId) . '/stats', $params);
     }
 
     /**
-     * Get aggregate statistics for a domain.
+     * Backward-compatible alias for aggregate().
      *
-     * @param string               $domainId The domain ID.
-     * @param array<string, mixed> $params   {
-     *     @type int $days Number of days to include (default varies by API).
-     * }
-     *
-     * @return Response Aggregate stats for the domain.
+     * @param array<string, mixed> $params
      */
-    public function get(string $domainId, array $params = []): Response
+    public function get(string $domainId, array $params = []): Result
     {
-        return $this->http->get("v1/domains/{$domainId}/stats", $params);
+        return $this->aggregate($domainId, $params);
     }
 
     /**
-     * Get daily statistics for a domain.
-     *
-     * @param string               $domainId The domain ID.
-     * @param array<string, mixed> $params   {
-     *     @type int $days Number of days to include.
-     * }
-     *
-     * @return Response Daily stats breakdown.
+     * @param array<string, mixed> $params
      */
-    public function daily(string $domainId, array $params = []): Response
+    public function daily(string $domainId, array $params = []): Result
     {
-        return $this->http->get("v1/domains/{$domainId}/stats/daily", $params);
+        return $this->http->get('/v1/domains/' . $this->encode($domainId) . '/stats/daily', $params);
     }
 
     /**
-     * Get hourly statistics for a domain.
-     *
-     * @param string               $domainId The domain ID.
-     * @param array<string, mixed> $params   {
-     *     @type int $hours Number of hours to include.
-     * }
-     *
-     * @return Response Hourly stats breakdown.
+     * @param array<string, mixed> $params
      */
-    public function hourly(string $domainId, array $params = []): Response
+    public function hourly(string $domainId, array $params = []): Result
     {
-        return $this->http->get("v1/domains/{$domainId}/stats/hourly", $params);
+        return $this->http->get('/v1/domains/' . $this->encode($domainId) . '/stats/hourly', $params);
     }
 
     /**
-     * Get ISP-level statistics for a domain.
-     *
-     * @param string               $domainId The domain ID.
-     * @param array<string, mixed> $params   {
-     *     @type int $days Number of days to include.
-     * }
-     *
-     * @return Response Stats broken down by ISP/mailbox provider.
+     * @param array<string, mixed> $params
      */
-    public function isp(string $domainId, array $params = []): Response
+    public function isp(string $domainId, array $params = []): Result
     {
-        return $this->http->get("v1/domains/{$domainId}/stats/isp", $params);
+        return $this->http->get('/v1/domains/' . $this->encode($domainId) . '/stats/isp', $params);
     }
 }

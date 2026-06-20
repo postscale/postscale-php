@@ -4,86 +4,52 @@ declare(strict_types=1);
 
 namespace Postscale\Resources;
 
-use Postscale\HttpClient;
-use Postscale\Response;
+use Postscale\Result;
 
 /**
  * Resource for managing domain IP warming.
- *
- * All warming endpoints are scoped to a specific domain.
- *
- * Usage:
- *
- *     $status  = $client->warming->status('dom_123');
- *     $history = $client->warming->history('dom_123');
- *     $client->warming->start('dom_123');
  */
-class Warming
+class Warming extends Resource
 {
-    private HttpClient $http;
-
-    public function __construct(HttpClient $http)
+    public function getStatus(string $domainId): Result
     {
-        $this->http = $http;
+        return $this->http->get('/v1/domains/' . $this->encode($domainId) . '/warming');
     }
 
     /**
-     * Get the current warming status for a domain.
-     *
-     * @param string $domainId The domain ID.
-     *
-     * @return Response Current warming status and progress.
+     * Backward-compatible alias for getStatus().
      */
-    public function status(string $domainId): Response
+    public function status(string $domainId): Result
     {
-        return $this->http->get("v1/domains/{$domainId}/warming");
+        return $this->getStatus($domainId);
     }
 
     /**
-     * Get the warming history for a domain.
-     *
-     * @param string $domainId The domain ID.
-     *
-     * @return Response Historical warming data.
+     * @param array<string, mixed> $params
      */
-    public function history(string $domainId): Response
+    public function history(string $domainId, array $params = []): Result
     {
-        return $this->http->get("v1/domains/{$domainId}/warming/history");
+        return $this->http->get('/v1/domains/' . $this->encode($domainId) . '/warming/history', $params);
     }
 
     /**
-     * Start warming for a domain.
-     *
-     * @param string $domainId The domain ID.
-     *
-     * @return Response Confirmation that warming has started.
+     * @param array<string, mixed> $params
      */
-    public function start(string $domainId): Response
+    public function start(string $domainId, array $params = []): Result
     {
-        return $this->http->post("v1/domains/{$domainId}/warming/start");
+        return $this->http->post('/v1/domains/' . $this->encode($domainId) . '/warming/start', $params);
     }
 
     /**
-     * Pause warming for a domain.
-     *
-     * @param string $domainId The domain ID.
-     *
-     * @return Response Confirmation that warming has been paused.
+     * @param array<string, mixed> $params
      */
-    public function pause(string $domainId): Response
+    public function pause(string $domainId, array $params = []): Result
     {
-        return $this->http->post("v1/domains/{$domainId}/warming/pause");
+        return $this->http->post('/v1/domains/' . $this->encode($domainId) . '/warming/pause', $params);
     }
 
-    /**
-     * Resume warming for a domain.
-     *
-     * @param string $domainId The domain ID.
-     *
-     * @return Response Confirmation that warming has been resumed.
-     */
-    public function resume(string $domainId): Response
+    public function resume(string $domainId): Result
     {
-        return $this->http->post("v1/domains/{$domainId}/warming/resume");
+        return $this->http->post('/v1/domains/' . $this->encode($domainId) . '/warming/resume');
     }
 }

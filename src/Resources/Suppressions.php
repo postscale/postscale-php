@@ -4,79 +4,54 @@ declare(strict_types=1);
 
 namespace Postscale\Resources;
 
-use Postscale\HttpClient;
-use Postscale\Response;
+use Postscale\Result;
 
 /**
  * Resource for managing the email suppression list.
- *
- * Suppressed addresses are automatically excluded from future sends.
- *
- * Usage:
- *
- *     $result = $client->suppressions->check('bounced@example.com');
- *     $client->suppressions->add(['email' => 'bounced@example.com', 'reason' => 'hard_bounce']);
  */
-class Suppressions
+class Suppressions extends Resource
 {
-    private HttpClient $http;
-
-    public function __construct(HttpClient $http)
+    /**
+     * @param array<string, mixed> $params
+     */
+    public function list(array $params = []): Result
     {
-        $this->http = $http;
+        return $this->http->get('/v1/suppressions', $params);
     }
 
     /**
-     * List suppressed email addresses.
-     *
-     * @param array<string, mixed> $params {
-     *     @type int $limit  Number of results.
-     *     @type int $offset Offset for pagination.
-     * }
-     *
-     * @return Response Paginated list of suppressions.
+     * @param array<string, mixed> $params
      */
-    public function list(array $params = []): Response
+    public function add(array $params): Result
     {
-        return $this->http->get('v1/suppressions', $params);
+        return $this->http->post('/v1/suppressions', $params);
+    }
+
+    public function check(string $email): Result
+    {
+        return $this->http->get('/v1/suppressions/check', ['email' => $email]);
+    }
+
+    public function remove(string $email): Result
+    {
+        return $this->http->delete('/v1/suppressions/' . $this->encode($email));
     }
 
     /**
-     * Check if an email address is suppressed.
-     *
-     * @param string $email The email address to check.
-     *
-     * @return Response Suppression status for the address.
+     * @param array<string, mixed> $params
      */
-    public function check(string $email): Response
+    public function importPreview(array $params): Result
     {
-        return $this->http->get('v1/suppressions/check', ['email' => $email]);
+        return $this->http->post('/v1/imports/suppressions/preview', $params);
     }
 
-    /**
-     * Add an email address to the suppression list.
-     *
-     * @param array<string, mixed> $params {
-     *     @type string $email  The email address to suppress (required).
-     *     @type string $reason Reason for suppression.
-     * }
-     *
-     * @return Response The created suppression entry.
-     */
-    public function add(array $params): Response
+    public function importJob(string $id): Result
     {
-        return $this->http->post('v1/suppressions', $params);
+        return $this->http->get('/v1/imports/suppressions/jobs/' . $this->encode($id));
     }
 
-    /**
-     * Remove an email address from the suppression list.
-     *
-     * @param string $email The email address to unsuppress.
-     *
-     * @return Response Removal confirmation.
-     */
-    public function remove(string $email): Response
+    public function commitImport(string $id): Result
     {
-        return $this->http->delete("v1/suppressions/{$email}");
+        return $this->http->post('/v1/imports/suppressions/jobs/' . $this->encode($id) . '/commit');
     }
 }

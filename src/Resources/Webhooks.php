@@ -4,91 +4,70 @@ declare(strict_types=1);
 
 namespace Postscale\Resources;
 
-use Postscale\HttpClient;
-use Postscale\Response;
+use Postscale\Result;
+use Postscale\Webhook;
+use Postscale\WebhookVerificationResult;
 
 /**
  * Resource for managing webhook endpoints.
- *
- * Webhooks receive real-time event notifications for email delivery, bounces, etc.
- *
- * Usage:
- *
- *     $webhook = $client->webhooks->create([
- *         'url'    => 'https://yourapp.com/webhooks/postscale',
- *         'events' => ['email.delivered', 'email.bounced'],
- *     ]);
  */
-class Webhooks
+class Webhooks extends Resource
 {
-    private HttpClient $http;
-
-    public function __construct(HttpClient $http)
+    /**
+     * @param array<string, mixed> $params
+     */
+    public function create(array $params): Result
     {
-        $this->http = $http;
+        return $this->http->post('/v1/webhooks', $params);
     }
 
     /**
-     * Create a new webhook endpoint.
-     *
-     * @param array<string, mixed> $params Webhook configuration including url and events.
-     *
-     * @return Response The created webhook.
+     * @param array<string, mixed> $params
      */
-    public function create(array $params): Response
+    public function list(array $params = []): Result
     {
-        return $this->http->post('v1/webhooks', $params);
+        return $this->http->get('/v1/webhooks', $params);
+    }
+
+    public function delete(string $id): Result
+    {
+        return $this->http->delete('/v1/webhooks/' . $this->encode($id));
     }
 
     /**
-     * List webhook endpoints.
-     *
-     * @param array<string, mixed> $params {
-     *     @type int $limit  Number of results.
-     *     @type int $offset Offset for pagination.
-     * }
-     *
-     * @return Response Paginated list of webhooks.
+     * @param array<string, mixed> $params
      */
-    public function list(array $params = []): Response
+    public function deliveries(array $params = []): Result
     {
-        return $this->http->get('v1/webhooks', $params);
+        return $this->http->get('/v1/webhook-deliveries', $params);
     }
 
     /**
-     * Get a specific webhook by ID.
-     *
-     * @param string $id The webhook ID.
-     *
-     * @return Response Webhook details.
+     * @param array<string, mixed> $params
      */
-    public function get(string $id): Response
+    public function endpointDeliveries(string $id, array $params = []): Result
     {
-        return $this->http->get("v1/webhooks/{$id}");
+        return $this->http->get('/v1/webhooks/' . $this->encode($id) . '/deliveries', $params);
     }
 
     /**
-     * Update a webhook endpoint.
-     *
-     * @param string               $id     The webhook ID.
-     * @param array<string, mixed> $params Fields to update.
-     *
-     * @return Response The updated webhook.
+     * @param array<string, mixed> $params
      */
-    public function update(string $id, array $params): Response
+    public function rotateSecret(string $id, array $params = []): Result
     {
-        return $this->http->patch("v1/webhooks/{$id}", $params);
+        return $this->http->post('/v1/webhooks/' . $this->encode($id) . '/rotate', $params);
     }
 
     /**
-     * Delete a webhook endpoint.
-     *
-     * @param string $id The webhook ID.
-     *
-     * @return Response Deletion confirmation.
+     * @param string|array<int, string> $secrets
      */
-    public function delete(string $id): Response
-    {
-        return $this->http->delete("v1/webhooks/{$id}");
+    public function verifySignature(
+        string $body,
+        ?string $header,
+        string|array $secrets,
+        ?int $now = null,
+        int $toleranceSeconds = Webhook::DEFAULT_TOLERANCE_SECONDS,
+    ): WebhookVerificationResult {
+        return Webhook::verifySignature($body, $header, $secrets, $now, $toleranceSeconds);
     }
 }
